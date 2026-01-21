@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Aktiviti Kokurikulum - SMK KST</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- html2pdf.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        /* --- STYLING PDF (A4) --- */
+        #pdf-content {
+            width: 210mm;
+            min-height: 297mm;
+            background: white;
+            padding: 15mm 15mm; 
+            margin: 0 auto;
+            color: #000;
+            position: fixed;
+            top: 0;
+            left: -9999px;
+            z-index: -1;
+            font-family: 'Arial', sans-serif;
+            box-sizing: border-box;
+        }
+
+        /* Header Laporan */
+        .header-table {
+            width: 100%;
+            border-bottom: 2px solid #000;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+        }
+        
+        .header-title {
+            text-align: center;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 14pt;
+            line-height: 1.2;
+        }
+
+        /* Jadual Data */
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10pt; /* Saiz font dikurangkan sedikit untuk muat banyak info */
+            margin-bottom: 10px;
+        }
+
+        .report-table td, .report-table th {
+            border: 1px solid #000;
+            padding: 4px 6px;
+            vertical-align: top;
+            line-height: 1.3;
+        }
+
+        .label-col {
+            width: 20%;
+            font-weight: bold;
+            background-color: #f0f0f0;
+        }
+
+        /* Grid Gambar */
+        .photo-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 130px); /* Tinggi disesuaikan */
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .photo-box {
+            border: 1px solid #999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: #fff;
+        }
+
+        .photo-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Loader */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #1d4ed8;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="pb-12">
+
+    <!-- HEADER WEB -->
+    <div class="bg-blue-900 text-white shadow-lg mb-8">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <img src="https://i.postimg.cc/D8vh18Vd/image.png" class="h-16 bg-white rounded-full p-1">
+                <div>
+                    <h1 class="text-xl font-bold uppercase">Sistem Laporan Kokurikulum</h1>
+                    <p class="text-blue-200 text-sm">SMK KOMPLEKS SEBERANG TAKIR</p>
+                </div>
+            </div>
+            <img src="https://i.postimg.cc/wyQPBQB3/image.png" class="h-16 bg-white rounded-full p-1">
+        </div>
+    </div>
+
+    <!-- BORANG INPUT -->
+    <div class="max-w-4xl mx-auto px-4">
+        <div class="bg-white rounded-xl shadow-md p-6 md:p-8">
+            <h2 class="text-xl font-bold text-gray-800 border-b pb-4 mb-6">Isi Maklumat Laporan</h2>
+
+            <form id="oprForm" class="space-y-4">
+                
+                <!-- 1. Nama Program -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">1. Nama Program / Aktiviti</label>
+                    <input type="text" id="in_nama" class="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none" required>
+                </div>
+
+                <!-- 2. Sesi -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">2. Sesi Perjumpaan</label>
+                    <input type="text" id="in_sesi" class="w-full border p-2 rounded outline-none" placeholder="Cth: Perjumpaan Kali Ke-3" required>
+                </div>
+
+                <!-- 3 & 4. Kategori & Unit (Dropdown Dinamik) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">3. Kategori</label>
+                        <select id="in_kategori" class="w-full border p-2 rounded outline-none bg-white" onchange="updateUnits()">
+                            <option value="">-- Sila Pilih --</option>
+                            <option value="BADAN BERUNIFORM">BADAN BERUNIFORM</option>
+                            <option value="PERSATUAN DAN KELAB">PERSATUAN DAN KELAB</option>
+                            <option value="KELAB SUKAN & PERMAINAN">KELAB SUKAN & PERMAINAN</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">4. Unit</label>
+                        <select id="in_unit" class="w-full border p-2 rounded outline-none bg-white">
+                            <option value="">-- Pilih Kategori Dahulu --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 5, 6, 7. Tarikh, Hari, Masa -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">5. Tarikh</label>
+                        <input type="date" id="in_tarikh" class="w-full border p-2 rounded outline-none" onchange="updateDay()" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">6. Hari</label>
+                        <input type="text" id="in_hari" class="w-full border p-2 rounded outline-none bg-gray-100" readonly placeholder="Automatik">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">7. Masa</label>
+                        <input type="text" id="in_masa" class="w-full border p-2 rounded outline-none" placeholder="2.00 PTG - 5.00 PTG">
+                    </div>
+                </div>
+
+                <!-- 8 & 10. Tempat & Kehadiran -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">8. Tempat</label>
+                        <input type="text" id="in_tempat" class="w-full border p-2 rounded outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">10. Kehadiran Murid</label>
+                        <input type="text" id="in_kehadiran" class="w-full border p-2 rounded outline-none" placeholder="Cth: 25 / 30 Orang">
+                    </div>
+                </div>
+
+                <!-- 9. Guru Penasihat -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">9. Guru Penasihat</label>
+                    <textarea id="in_guru" rows="3" class="w-full border p-2 rounded outline-none" placeholder="Senaraikan nama guru..."></textarea>
+                </div>
+
+                <!-- 11 & 12. Objektif & Nilai Teras -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">11. Objektif / Matlamat</label>
+                        <textarea id="in_objektif" rows="3" class="w-full border p-2 rounded outline-none"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">12. Nilai Teras</label>
+                        <textarea id="in_nilai" rows="3" class="w-full border p-2 rounded outline-none" placeholder="Cth: Kasih Sayang, Hormat Menghormati"></textarea>
+                    </div>
+                </div>
+
+                <!-- 13. Ringkasan Aktiviti -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">13. Ringkasan Aktiviti</label>
+                    <textarea id="in_aktiviti" rows="3" class="w-full border p-2 rounded outline-none"></textarea>
+                </div>
+
+                <!-- 14. Unsur KBAT -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">14. Unsur KBAT Dalam Aktiviti</label>
+                    <textarea id="in_kbat" rows="2" class="w-full border p-2 rounded outline-none" placeholder="Cth: Mengaplikasi, Menganalisis"></textarea>
+                </div>
+
+                <!-- Upload Gambar -->
+                <div class="border-t pt-4 mt-2">
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Muat Naik Gambar (Maksimum 6)</label>
+                    <input type="file" id="imgInput" accept="image/*" multiple class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200">
+                    <div id="previewGrid" class="grid grid-cols-6 gap-2 mt-4"></div>
+                </div>
+
+                <!-- Butang -->
+                <div class="pt-6">
+                    <button type="button" onclick="generatePDF()" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3 px-4 rounded shadow-lg flex justify-center items-center gap-2">
+                        <span>JANA PDF</span>
+                        <div id="loader" class="loader"></div>
+                    </button>
+                </div>
+            </form>
+        </div>
+        <p class="text-center text-gray-500 text-xs mt-4">&copy; 2024 Unit Kokurikulum SMK KST</p>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TEMPLATE PDF (HIDDEN) -->
+    <!-- ========================================== -->
+    <div id="pdf-content">
+        
+        <!-- Header -->
+        <table class="header-table">
+            <tr>
+                <td style="width: 15%; border: none; text-align: left; vertical-align: middle;">
+                    <img src="https://i.postimg.cc/D8vh18Vd/image.png" crossorigin="anonymous" style="height: 75px; width: auto;">
+                </td>
+                <td style="width: 70%; border: none; text-align: center; vertical-align: middle;">
+                    <h3 class="header-title">
+                        LAPORAN OPR AKTIVITI UNIT KOKURIKULUM<br>
+                        SMK KOMPLEKS SEBERANG TAKIR
+                    </h3>
+                </td>
+                <td style="width: 15%; border: none; text-align: right; vertical-align: middle;">
+                    <img src="https://i.postimg.cc/wyQPBQB3/image.png" crossorigin="anonymous" style="height: 75px; width: auto;">
+                </td>
+            </tr>
+        </table>
+
+        <!-- Jadual Laporan -->
+        <table class="report-table">
+            <tr>
+                <td class="label-col">NAMA PROGRAM</td>
+                <td colspan="3" id="out_nama" style="text-transform: uppercase; font-weight: bold;"></td>
+            </tr>
+            <tr>
+                <td class="label-col">SESI PERJUMPAAN</td>
+                <td id="out_sesi"></td>
+                <td class="label-col">KATEGORI</td>
+                <td id="out_kategori"></td>
+            </tr>
+            <tr>
+                <td class="label-col">UNIT</td>
+                <td colspan="3" id="out_unit"></td>
+            </tr>
+            <tr>
+                <td class="label-col">TARIKH / HARI</td>
+                <td id="out_tarikh_hari"></td>
+                <td class="label-col">MASA</td>
+                <td id="out_masa"></td>
+            </tr>
+            <tr>
+                <td class="label-col">TEMPAT</td>
+                <td id="out_tempat"></td>
+                <td class="label-col">KEHADIRAN</td>
+                <td id="out_kehadiran"></td>
+            </tr>
+            <tr>
+                <td class="label-col">GURU PENASIHAT</td>
+                <td colspan="3" id="out_guru" style="white-space: pre-line;"></td>
+            </tr>
+            <tr>
+                <td class="label-col">OBJEKTIF</td>
+                <td colspan="3" id="out_objektif" style="white-space: pre-line;"></td>
+            </tr>
+            <tr>
+                <td class="label-col">NILAI TERAS</td>
+                <td colspan="3" id="out_nilai" style="white-space: pre-line;"></td>
+            </tr>
+            <tr>
+                <td class="label-col">RINGKASAN AKTIVITI</td>
+                <td colspan="3" id="out_aktiviti" style="white-space: pre-line;"></td>
+            </tr>
+            <tr>
+                <td class="label-col">UNSUR KBAT</td>
+                <td colspan="3" id="out_kbat" style="white-space: pre-line;"></td>
+            </tr>
+        </table>
+
+        <!-- Grid Gambar -->
+        <div style="page-break-inside: avoid;">
+            <div style="font-weight: bold; border-bottom: 1px solid #000; display: inline-block; margin-bottom: 5px; font-size: 10pt;">LAMPIRAN BERGAMBAR</div>
+            <div id="out_imageGrid" class="photo-grid"></div>
+        </div>
+
+        <!-- Tandatangan -->
+        <div style="margin-top: 15px; display: flex; justify-content: space-between; page-break-inside: avoid;">
+            <div style="width: 40%;">
+                <p style="font-size: 10pt;">Disediakan Oleh:</p>
+                <br><br>
+                <div style="border-top: 1px dotted #000; width: 100%;"></div>
+                <p style="font-size: 10pt;">(Setiausaha / Guru Penasihat)</p>
+            </div>
+            <div style="width: 40%;">
+                <p style="font-size: 10pt;">Disahkan Oleh:</p>
+                <br><br>
+                <div style="border-top: 1px dotted #000; width: 100%;"></div>
+                <p style="font-size: 10pt;">(Pengetua / PK Kokurikulum)</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script>
+        // Data Unit Kokurikulum
+        const dataUnit = {
+            'BADAN BERUNIFORM': [
+                "Kadet Remaja Sekolah",
+                "Pergerakan Puteri Islam Malaysia",
+                "Persatuan Pandu Puteri Malaysia",
+                "Persekutuan Pengakap Malaysia",
+                "Bulan Sabit Merah Malaysia",
+                "Kadet Bomba dan Penyelamat Malaysia",
+                "Pasukan Kadet Polis Diraja Malaysia"
+            ],
+            'PERSATUAN DAN KELAB': [
+                "Persatuan Bahasa Melayu",
+                "Persatuan Bahasa Inggeris",
+                "Persatuan Sejarah",
+                "Persatuan Geografi",
+                "Persatuan Agama Islam & Nasyid",
+                "Kelab Inovasi /Rekacipta",
+                "Kelab STEM",
+                "Persatuan B. Arab & KKQ",
+                "Kelab Komputer / ICT",
+                "Kelab Seni Visual & Kebudayaan",
+                "Kelab Kerjaya",
+                "Kelab Media & Fotografi",
+                "Kelab Pengguna",
+                "Kelab Rukun Negara",
+                "Kelab SPBT",
+                "Kelab Pencegahan Jenayah KPJ"
+            ],
+            'KELAB SUKAN & PERMAINAN': [
+                "Kelab Sepak Takraw",
+                "Kelab Bola Baling",
+                "Kelab Olahraga",
+                "Kelab Badminton",
+                "Kelab Bola Sepak",
+                "Kelab Catur",
+                "Kelab Ping Pong",
+                "Kelab Hoki",
+                "Kelab Bola Tampar",
+                "Kelab Petanque",
+                "Kelab Bola Jaring"
+            ]
+        };
+
+        // Fungsi Update Dropdown Unit
+        function updateUnits() {
+            const kategori = document.getElementById('in_kategori').value;
+            const unitSelect = document.getElementById('in_unit');
+            
+            // Reset dropdown
+            unitSelect.innerHTML = '<option value="">-- Sila Pilih Unit --</option>';
+
+            if (kategori && dataUnit[kategori]) {
+                dataUnit[kategori].forEach(unit => {
+                    const option = document.createElement('option');
+                    option.value = unit;
+                    option.text = unit;
+                    unitSelect.appendChild(option);
+                });
+            }
+        }
+
+        // Fungsi Update Hari Automatik
+        function updateDay() {
+            const dateInput = document.getElementById('in_tarikh').value;
+            const dayInput = document.getElementById('in_hari');
+            
+            if (dateInput) {
+                const date = new Date(dateInput);
+                const options = { weekday: 'long', timeZone: 'Asia/Kuala_Lumpur' };
+                // Menggunakan local date string untuk dapatkan hari dalam BM jika browser set BM, 
+                // atau manual array untuk kepastian. Di sini guna manual array untuk konsistensi BM.
+                const days = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+                const dayName = days[date.getDay()];
+                dayInput.value = dayName;
+            } else {
+                dayInput.value = "";
+            }
+        }
+
+        // Image Logic
+        let selectedImages = [];
+        document.getElementById('imgInput').addEventListener('change', function(e) {
+            const files = Array.from(e.target.files);
+            const preview = document.getElementById('previewGrid');
+            selectedImages = [];
+            preview.innerHTML = '';
+
+            if (files.length > 6) {
+                alert("Maksimum 6 gambar sahaja.");
+                this.value = '';
+                return;
+            }
+
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    selectedImages.push(evt.target.result);
+                    const div = document.createElement('div');
+                    div.className = "h-16 w-full border rounded overflow-hidden";
+                    div.innerHTML = `<img src="${evt.target.result}" class="w-full h-full object-cover">`;
+                    preview.appendChild(div);
+                };
+                reader.readAsDataURL(file);
+            });
+        });
+
+        // Generate PDF Function
+        function generatePDF() {
+            const nama = document.getElementById('in_nama').value;
+            if(!nama) { alert("Sila isi Nama Program"); return; }
+
+            document.getElementById('loader').style.display = 'block';
+
+            // Mapping Data ke Template PDF
+            document.getElementById('out_nama').innerText = nama;
+            document.getElementById('out_sesi').innerText = document.getElementById('in_sesi').value;
+            document.getElementById('out_kategori').innerText = document.getElementById('in_kategori').value;
+            document.getElementById('out_unit').innerText = document.getElementById('in_unit').value;
+            
+            // Gabung Tarikh & Hari
+            const tarikh = document.getElementById('in_tarikh').value;
+            const hari = document.getElementById('in_hari').value;
+            const tarikhFormatted = tarikh ? tarikh.split('-').reverse().join('/') : '-';
+            document.getElementById('out_tarikh_hari').innerText = `${tarikhFormatted} (${hari})`;
+
+            document.getElementById('out_masa').innerText = document.getElementById('in_masa').value;
+            document.getElementById('out_tempat').innerText = document.getElementById('in_tempat').value;
+            document.getElementById('out_kehadiran').innerText = document.getElementById('in_kehadiran').value;
+            document.getElementById('out_guru').innerText = document.getElementById('in_guru').value;
+            document.getElementById('out_objektif').innerText = document.getElementById('in_objektif').value;
+            document.getElementById('out_nilai').innerText = document.getElementById('in_nilai').value;
+            document.getElementById('out_aktiviti').innerText = document.getElementById('in_aktiviti').value;
+            document.getElementById('out_kbat').innerText = document.getElementById('in_kbat').value;
+
+            // Render Gambar
+            const grid = document.getElementById('out_imageGrid');
+            grid.innerHTML = '';
+            
+            selectedImages.forEach(src => {
+                grid.innerHTML += `<div class="photo-box"><img src="${src}"></div>`;
+            });
+            for(let i=selectedImages.length; i<6; i++){
+                grid.innerHTML += `<div class="photo-box"><span style="font-size:9px; color:#ccc;">TIADA GAMBAR</span></div>`;
+            }
+
+            // PDF Settings
+            const element = document.getElementById('pdf-content');
+            element.style.position = 'relative'; 
+            element.style.left = '0';
+            element.style.zIndex = '1';
+            element.style.display = 'block';
+
+            const opt = {
+                margin:       0,
+                filename:     `Laporan_${nama.replace(/\s+/g, '_')}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, scrollY: 0 },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                element.style.position = 'fixed';
+                element.style.left = '-9999px';
+                document.getElementById('loader').style.display = 'none';
+            });
+        }
+    </script>
+</body>
+</html>
